@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { Notice } from "@/components/notice";
+import { PageTitle } from "@/components/page-title";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatSize } from "@/lib/files";
+import { getRepo, listFiles, type StoredFile, uploadDates } from "@/lib/github";
+import { requireUser } from "@/lib/auth";
+import { Drive } from "./drive";
+
+export default async function Uploads({ searchParams }: { searchParams: Promise<{ folder?: string; q?: string; view?: string }> }) {
+  const { folder, q = "", view } = await searchParams;
+  const recent = view === "recent";
+  const user = await requireUser();
+  let files: StoredFile[] = [];
+  let repo = null;
+  let dates: Record<string, string> = {};
+  let error = "";
+  try {
+    repo = getRepo(user.id);
+    if (repo) [files, dates] = await Promise.all([listFiles(repo), recent ? uploadDates(repo) : {}]);
+  } catch (e) {
+    error = (e as Error).message;
+  }
+
+  return (
+    <>
+      <PageTitle
+        eyebrow={repo ? `${repo.owner}/${repo.repo} · ${files.length} ${files.length === 1 ? "file" : "files"} · ${formatSize(files.reduce((sum, f) => sum + f.size, 0))}` : "Not connected"}
+        title={recent ? "Recent" : "My uploads"}
+      />
+      {error && (
+        <div className="grid justify-items-start gap-3">
+          <Notice error={error} />
+          <Link className={buttonVariants({ variant: "outline" })} href="/dashboard/settings">Check Settings</Link>
+        </div>
+      )}
+      {!error && !repo && <Empty text="Connect your private GitHub repository to start saving files." href="/dashboard/settings" action="Connect GitHub ↗" />}
+      {!error && repo && files.length === 0 && <Empty text="No files yet." href="/dashboard/upload" action="Upload your first file ↗" />}
+      {files.length > 0 && <Drive key={view ?? "all"} files={files} folder={folder} query={String(q)} recent={recent} dates={dates} />}
+    </>
+  );
+}
+
+function Empty({ text, href, action }: { text: string; href: string; action: string }) {
+  return (
+    <Card>
+      <CardContent className="grid justify-items-start gap-3">
+        <p>{text}</p>
+        <Link className={buttonVariants()} href={href}>{action}</Link>
+      </CardContent>
+    </Card>
+  );
+}

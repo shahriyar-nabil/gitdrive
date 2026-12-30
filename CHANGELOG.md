@@ -1,0 +1,17 @@
+# Changelog
+
+Notable changes to gitdrive, newest first.
+
+## [1.0.0] - 2026-12-30
+
+First stable release.
+
+- Files stored in your own private GitHub repository, sorted into folders by type.
+- Upload several files with progress; preview, download, rename, move and delete, one or many at once.
+- Instant search, list and grid views, recent files, light and dark themes.
+- Built-in login, with password reset confirmed by a GitHub token.
+- Windows installer with in-app updates, a ready-made Docker image, or Node.js.
+
+If you cloned gitdrive before 1.0.0, back up your `data` folder and clone again: the history was restarted.
+
+[1.0.0]: https://github.com/shahriyar-nabil/gitdrive/releases/tag/v1.0.0

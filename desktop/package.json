@@ -1,0 +1,62 @@
+{
+  "name": "gitdrive-desktop",
+  "productName": "gitdrive",
+  "version": "1.0.0",
+  "description": "Your documents, stored in your own GitHub.",
+  "author": "Shahriyar Nabil",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "node stage.mjs && electron-builder --win --publish never",
+    "release": "node stage.mjs && electron-builder --win --publish always"
+  },
+  "build": {
+    "appId": "io.github.shahriyar-nabil.gitdrive",
+    "files": [
+      "main.js"
+    ],
+    "extraResources": [
+      {
+        "from": "server",
+        "to": "server",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "server/node_modules",
+        "to": "server/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "gitdrive-setup.${ext}",
+      "uninstallDisplayName": "${productName}",
+      "shortcutName": "gitdrive"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "shahriyar-nabil",
+      "repo": "gitdrive",
+      "releaseType": "release"
+    },
+    "electronLanguages": [
+      "en-US"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

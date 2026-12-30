@@ -1,0 +1,19 @@
+services:
+  gitdrive:
+    # Downloads the published image; builds from this folder only if that is not possible.
+    image: ghcr.io/shahriyar-nabil/gitdrive:latest
+    build: .
+    restart: unless-stopped
+    # Reachable from this computer only. Put an HTTPS proxy in front to serve others.
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - gitdrive-data:/data
+
+volumes:
+  gitdrive-data:

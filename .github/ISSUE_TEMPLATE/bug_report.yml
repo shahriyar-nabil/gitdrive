@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never paste your GitHub token, password or encryption key.** Check screenshots and logs for them too."
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Include the exact error message, if there is one.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: gitdrive version
+      description: The "version" line in package.json
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Node.js version
+      description: Run "node -v"
+  - type: input
+    attributes:
+      label: Operating system and browser
+      placeholder: Windows 11, Chrome

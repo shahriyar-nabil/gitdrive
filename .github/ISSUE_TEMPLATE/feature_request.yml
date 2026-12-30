@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest something gitdrive should do
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What do you want to do?
+      description: Describe the problem, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How should it work?
+  - type: textarea
+    attributes:
+      label: What do you do today instead?

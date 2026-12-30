@@ -1,0 +1,48 @@
+# Builds the Windows installer for each version tag and publishes it, so installed apps can update.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm ci
+        working-directory: desktop
+      # The tag decides the installer's version.
+      - run: npm version "$env:GITHUB_REF_NAME".TrimStart("v") --no-git-tag-version --allow-same-version
+        working-directory: desktop
+      # Created first: otherwise the parallel uploads can each create their own release.
+      - run: gh release view $env:GITHUB_REF_NAME *> $null; if ($LASTEXITCODE) { gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # A ready-made image, so Docker users do not have to build one.
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker build --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:${GITHUB_REF_NAME#v} -t $image:latest .
+          docker push --all-tags $image

@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env*
+!.env.example
+next-env.d.ts
+data/
+*.tsbuildinfo
+
+# Windows app build output
+desktop/server/
+desktop/dist/
+desktop/node_modules/
