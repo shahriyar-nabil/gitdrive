@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/components/submit-button";
 import { LogOut } from "lucide-react";
 import Link from "next/link";
+import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { Suspense } from "react";
 import { UpdateNotice } from "@/components/update-notice";
@@ -23,7 +24,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="flex items-center justify-between gap-2 md:mt-auto md:flex-col md:items-stretch md:gap-4">
           <GitHubStatus userId={user.id} />
           <div className="flex items-center gap-2 md:border-t md:pt-3">
-          <span className="hidden min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground md:block" title={user.email}>{user.email}</span>
+          <Link href="/dashboard/profile" className="flex min-w-0 items-center gap-2 rounded-lg p-1 hover:bg-foreground/5 md:flex-1" aria-label="Your profile" title={user.email}>
+            <Avatar name={user.name || user.email} src={user.avatar} className="size-8 text-sm" />
+            <span className="hidden min-w-0 md:block">
+              <span className="block truncate text-sm font-medium">{user.name || "Add your name"}</span>
+              <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+            </span>
+          </Link>
           <ThemeToggle />
           <form action={signOut}><SubmitButton variant="ghost" size="icon" aria-label="Log out" title="Log out"><LogOut aria-hidden /></SubmitButton></form>
           </div>

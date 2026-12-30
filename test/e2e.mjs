@@ -129,6 +129,13 @@ try {
   assert.equal(await run(`fetch("/api/file?path=documents%2Fnotes.txt").then((r) => r.text())`), "first");
   console.log("ok - an uploaded file is listed and downloads");
 
+  await go("/dashboard/profile");
+  await submit({ name: "Test Person" });
+  await sees("Saved.");
+  await go("/dashboard");
+  await sees("Welcome, Test Person");
+  console.log("ok - the profile name is saved and shown");
+
   await send("Network.clearBrowserCookies");
   assert.equal((await upload("late.txt", "x")).status, 401);
   await go("/login");

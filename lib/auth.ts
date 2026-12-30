@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { db } from "./db";
 import { INSERT_USER } from "./signup";
 
-export type User = { id: string; email: string };
+export type User = { id: string; email: string; name: string; avatar: string };
 
 const COOKIE = "session";
 const LIFETIME = 30 * 24 * 60 * 60; // seconds
@@ -78,10 +78,11 @@ export async function getUser(): Promise<User | null> {
   if (!token) return null;
   const row = db()
     .prepare(
-      "SELECT users.id, users.email FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires_at > ?",
+      `SELECT users.id, users.email, coalesce(profiles.name, '') AS name, coalesce(profiles.avatar, '') AS avatar
+       FROM sessions JOIN users ON users.id = sessions.user_id LEFT JOIN profiles ON profiles.user_id = users.id WHERE token_hash = ? AND expires_at > ?`,
     )
     .get(sha256(token), Math.floor(Date.now() / 1000)) as User | undefined;
-  return row ? { id: row.id, email: row.email } : null;
+  return row ? { ...row } : null;
 }
 
 export async function requireUser() {

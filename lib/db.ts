@@ -26,6 +26,11 @@ export function db() {
       user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
       expires_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      avatar TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS github_connections (
       user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
       owner TEXT NOT NULL,

@@ -2,6 +2,13 @@
 
 Notable changes to gitdrive, newest first.
 
+## [1.0.1] - 2026-12-30
+
+### Added
+- An About page with the version and developer.
+- An open source and disclaimer section in Help.
+- A profile page for your name and picture.
+
 ## [1.0.0] - 2026-12-30
 
 First stable release.
@@ -14,4 +21,5 @@ First stable release.
 
 If you cloned gitdrive before 1.0.0, back up your `data` folder and clone again: the history was restarted.
 
+[1.0.1]: https://github.com/shahriyar-nabil/gitdrive/releases/tag/v1.0.1
 [1.0.0]: https://github.com/shahriyar-nabil/gitdrive/releases/tag/v1.0.0

@@ -111,6 +111,17 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
       </dl>
     ),
   },
+  {
+    id: "disclaimer",
+    title: "Open source and disclaimer",
+    body: (
+      <>
+        <p>gitdrive is an open source project built by <a {...out} href="https://shahriyar-nabil.pages.dev/">Shahriyar Nabil</a> and released under the <a {...out} href="https://github.com/shahriyar-nabil/gitdrive/blob/main/LICENSE">MIT license</a>. You are free to use, copy and change it.</p>
+        <p><b>It is provided “as is”, without warranty of any kind.</b> You use it at your own risk. To the extent the law allows, the developer is not responsible for any loss or damage from using it, including lost or exposed files, a leaked token, or interrupted access.</p>
+        <p>Keep your own backup of important files, protect your GitHub token, and follow GitHub’s terms of service. gitdrive is not affiliated with GitHub.</p>
+      </>
+    ),
+  },
 ];
 
 export default async function Help() {

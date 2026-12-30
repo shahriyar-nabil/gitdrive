@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Notice } from "@/components/notice";
+import { Avatar } from "@/components/avatar";
 import { PageTitle } from "@/components/page-title";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +26,15 @@ export default async function Uploads({ searchParams }: { searchParams: Promise<
 
   return (
     <>
+      {!recent && (
+        <Link href="/dashboard/profile" className="mb-4 flex w-fit max-w-full items-center gap-3 rounded-lg">
+          <Avatar name={user.name || user.email} src={user.avatar} className="size-12 text-lg" />
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{user.name ? `Welcome, ${user.name}` : "Welcome"}</span>
+            <span className="block truncate text-sm text-muted-foreground">{user.name ? user.email : "Add your name and picture"}</span>
+          </span>
+        </Link>
+      )}
       <PageTitle
         eyebrow={repo ? `${repo.owner}/${repo.repo} · ${files.length} ${files.length === 1 ? "file" : "files"} · ${formatSize(files.reduce((sum, f) => sum + f.size, 0))}` : "Not connected"}
         title={recent ? "Recent" : "My uploads"}

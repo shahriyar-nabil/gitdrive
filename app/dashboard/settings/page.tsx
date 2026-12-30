@@ -82,7 +82,10 @@ export default async function Settings() {
           <CardDescription className="break-all">{user.email}</CardDescription>
         </CardHeader>
         <CardContent>
-          <a className="underline underline-offset-4" href="/reset">Change password</a>
+          <div className="flex gap-4">
+            <a className="underline underline-offset-4" href="/dashboard/profile">Edit profile</a>
+            <a className="underline underline-offset-4" href="/reset">Change password</a>
+          </div>
         </CardContent>
       </Card>
     </div>

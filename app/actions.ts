@@ -65,6 +65,16 @@ export async function resetPassword(_: State, form: FormData): Promise<State> {
   redirect("/dashboard");
 }
 
+export async function updateProfile(_: State, form: FormData): Promise<State> {
+  const user = await requireUser();
+  const name = String(form.get("name") ?? "").trim().slice(0, 60);
+  const avatar = String(form.get("avatar") ?? "");
+  if (avatar && (avatar.length > 200_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(avatar))) return { error: "Choose another picture." };
+  db().prepare("INSERT INTO profiles VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar").run(user.id, name, avatar);
+  revalidatePath("/dashboard", "layout");
+  return { ok: "Saved." };
+}
+
 export async function signOut() {
   await endSession();
   redirect("/");
