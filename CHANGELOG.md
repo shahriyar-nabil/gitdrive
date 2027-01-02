@@ -2,7 +2,7 @@
 
 Notable changes to gitdrive, newest first.
 
-## [Unreleased]
+## [1.1.0] - 2027-01-02
 
 ### Added
 - Your own folders, including folders inside folders.
