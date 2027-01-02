@@ -2,6 +2,12 @@
 
 Notable changes to gitdrive, newest first.
 
+## [1.2.1] - 2027-01-02
+
+### Fixed
+- The Docker image builds again; 1.2.0 was published for Windows only.
+- This release also lets the new update window show its first update.
+
 ## [1.2.0] - 2027-01-02
 
 ### Added
