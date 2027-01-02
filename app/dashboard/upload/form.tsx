@@ -9,7 +9,7 @@ import { folderFor, MAX_BYTES } from "@/lib/files";
 
 type Item = { id: number; name: string; percent: number; done?: string; error?: string };
 
-export function UploadForm() {
+export function UploadForm({ folder }: { folder: string }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -49,6 +49,7 @@ export function UploadForm() {
       xhr.onloadend = () => resolve();
       const data = new FormData();
       data.set("file", file);
+      data.set("folder", folder);
       xhr.open("POST", "/api/file");
       xhr.send(data);
     });
@@ -57,7 +58,7 @@ export function UploadForm() {
   function add(files: FileList | null) {
     for (const file of Array.from(files ?? [])) {
       const id = nextId.current++;
-      const error = file.size > MAX_BYTES ? "Larger than 4 MB" : undefined;
+      const error = file.size > MAX_BYTES ? `Larger than ${MAX_BYTES / 1024 / 1024} MB` : undefined;
       setItems((list) => [...list, { id, name: file.name, percent: 0, error }]);
       if (!error) queue.current = queue.current.then(() => send(id, file));
     }
@@ -88,7 +89,7 @@ export function UploadForm() {
             <input type="file" multiple className="sr-only" aria-label="Choose files" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>Sorted into folders by file type</span>
+            <span className="break-all">{folder ? `Uploading into ${folder}/` : "Sorted into folders by file type"}</span>
             <Badge variant="secondary">Upload limit: {MAX_BYTES / 1024 / 1024} MB per file</Badge>
           </div>
       </div>
@@ -105,7 +106,7 @@ export function UploadForm() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{item.name}</p>
                 <p className={`truncate text-xs ${item.error ? "text-destructive" : "text-muted-foreground"}`}>
-                  {item.error ?? (item.done ? `Saved to ${item.done}` : saving ? "Saving to GitHub…" : item.percent ? `Uploading · ${item.percent}%` : `Waiting · ${folderFor(item.name)}/`)}
+                  {item.error ?? (item.done ? `Saved to ${item.done}` : saving ? "Saving to GitHub…" : item.percent ? `Uploading · ${item.percent}%` : `Waiting · ${folder || folderFor(item.name)}/`)}
                 </p>
               </div>
               {!saving && (

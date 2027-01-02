@@ -2,6 +2,15 @@
 
 Notable changes to gitdrive, newest first.
 
+## [Unreleased]
+
+### Added
+- Your own folders, including folders inside folders.
+- A Trash page to restore deleted files or remove them for good.
+
+### Changed
+- Files can be up to 50 MB (was 4 MB). Behind nginx, set `client_max_body_size 55m;`.
+
 ## [1.0.1] - 2026-12-30
 
 ### Added

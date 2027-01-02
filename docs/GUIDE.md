@@ -122,7 +122,7 @@ You need a server with a persistent disk (such as a VPS) and a domain name point
    With nginx, inside your HTTPS `server` block:
 
    ```nginx
-   client_max_body_size 5m;
+   client_max_body_size 55m;
    location / {
        proxy_pass http://127.0.0.1:3000;
        proxy_set_header Host $host;
@@ -268,6 +268,6 @@ docker compose exec gitdrive node -e "new (require('node:sqlite').DatabaseSync)(
 | "Repository not found" | Check the spelling and the token's repository access |
 | "That repository is public" | Make it private on GitHub |
 | "The token cannot write" | Set **Contents** to **Read and write** |
-| A file will not upload | The limit is 4 MB. Behind nginx, check the settings above |
+| A file will not upload | The limit is 50 MB. Behind nginx, check the settings above |
 | `npm run update` stops at `git pull` | You changed a project file. Run `git status`, then undo or save that change |
 | "Too many attempts" | Wait 15 minutes |

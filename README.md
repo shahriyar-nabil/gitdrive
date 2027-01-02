@@ -24,7 +24,8 @@ gitdrive gives a GitHub repository the interface of a file drive. You upload a d
 
 - **Your own storage:** a private repository you control, with full history.
 - **Batch upload:** drag and drop, with progress and cancel for each file.
-- **File management:** list and grid views, preview, rename, move and delete, one file or many at once, with zip download.
+- **File management:** list and grid views, preview, rename and move, one file or many at once, with zip download.
+- **Folders and Trash:** make your own folders, and restore files you deleted.
 - **Instant search:** by file name, type or folder.
 - **Password reset:** confirmed with a GitHub token, with no email service needed.
 - **Runs anywhere:** Windows app, Docker or Node.js. No service other than GitHub.
@@ -83,8 +84,8 @@ All screenshots show sample files.
 Passwords are hashed with scrypt, GitHub tokens are encrypted with AES-256-GCM, and uploads to public repositories are refused. Before you rely on gitdrive, note that:
 
 - whoever runs an installation can use the tokens stored in it, so limit each token to one repository;
-- files can be up to 4 MB each;
-- a deleted file stays in the Git history;
+- files can be up to 50 MB each;
+- a deleted file goes to Trash, and stays in the Git history even after you remove it from there;
 - GitHub is not a general-purpose file host, so heavy use may exceed its limits or terms.
 
 See the [security policy](SECURITY.md) for details and for reporting a vulnerability.

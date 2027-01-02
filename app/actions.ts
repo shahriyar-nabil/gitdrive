@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { encrypt } from "@/lib/crypto";
-import { FOLDERS, isStoredPath, newName } from "@/lib/files";
-import { changeFiles, checkRepo, getConnection, getRepo } from "@/lib/github";
+import { baseName, type Change, dirName, folderPlan, fromTrash, isFolderPath, isStoredPath, newName, restorePlan, trashPath } from "@/lib/files";
+import { changeFiles, checkRepo, createFolder, getConnection, getRepo, listDrive, type Repo } from "@/lib/github";
 import { createUser, endSession, requireUser, setPassword, signupOpen, startSession, verifyUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -108,34 +108,71 @@ export async function disconnectRepo() {
   revalidatePath("/dashboard", "layout");
 }
 
-// Shared by delete, move and rename: checks the paths, commits once and reports problems to the dialog.
-async function change(changes: { from: string; to: string | null }[]): Promise<State> {
+// Every change to the repository goes through here: it checks the login and reports problems to the dialog.
+async function change(work: (repo: Repo) => Promise<void>): Promise<State> {
   const user = await requireUser();
-  const valid = changes.every(({ from, to }) => isStoredPath(from) && (to === null || isStoredPath(to)));
-  if (!valid || changes.length === 0 || changes.length > 100) return { error: "Select between 1 and 100 files." };
   const repo = getRepo(user.id);
   if (!repo) return { error: "Connect GitHub in Settings first." };
-  const real = changes.filter(({ from, to }) => from !== to);
   try {
-    if (real.length) await changeFiles(repo, real);
+    await work(repo);
   } catch (e) {
     return { error: (e as Error).message };
   }
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return {};
 }
 
+// Server actions can be called with any arguments, so every path is checked before it is used.
+async function changePaths(paths: string[], valid: (path: string) => unknown, plan: (existing: string[]) => Change[]) {
+  await requireUser();
+  if (!Array.isArray(paths) || !paths.length || paths.length > 1000 || !paths.every((p) => typeof p === "string" && valid(p))) return { error: "Select between 1 and 1000 files." };
+  return change((repo) => changeFiles(repo, plan));
+}
+
 export async function removeFiles(paths: string[]) {
-  return change(paths.map((from) => ({ from, to: null })));
+  return changePaths(paths, isStoredPath, () => paths.map((from) => ({ from, to: trashPath(from) })));
+}
+
+export async function restoreFiles(paths: string[]) {
+  return changePaths(paths, fromTrash, (existing) => restorePlan(paths, existing));
+}
+
+export async function purgeFiles(paths: string[]) {
+  return changePaths(paths, fromTrash, () => paths.map((from) => ({ from, to: null })));
 }
 
 export async function moveFiles(paths: string[], folder: string) {
-  if (!Object.hasOwn(FOLDERS, folder)) return { error: "Choose a folder." };
-  return change(paths.map((from) => ({ from, to: `${folder}/${from.split("/")[1]}` })));
+  if (!isFolderPath(String(folder))) return { error: "Choose a folder." };
+  return changePaths(paths, isStoredPath, () => paths.map((from) => ({ from, to: `${folder}/${baseName(from)}` })));
 }
 
 export async function renameFile(path: string, input: string) {
   const name = newName(String(input));
   if (!name) return { error: "Enter a name." };
-  return change([{ from: path, to: `${path.split("/")[0]}/${name}` }]);
+  return changePaths([path], isStoredPath, () => [{ from: path, to: `${dirName(path)}/${name}` }]);
+}
+
+const join = (parent: string, name: string) => (parent ? `${parent}/${name}` : name);
+
+export async function addFolder(parent: string, input: string): Promise<State> {
+  const name = newName(String(input));
+  const path = join(String(parent), name ?? "");
+  if (!name || !isFolderPath(path)) return { error: "Enter a folder name. Folders can be 8 deep." };
+  return change(async (repo) => {
+    // Names differing only by case would collide when cloned on Windows or macOS.
+    const { folders } = await listDrive(repo);
+    if (folders.some((f) => f.toLowerCase() === path.toLowerCase())) throw new Error(`${path} already exists.`);
+    await createFolder(repo, path);
+  });
+}
+
+export async function renameFolder(folder: string, input: string): Promise<State> {
+  const name = newName(String(input));
+  if (!name || !isFolderPath(String(folder))) return { error: "Enter a name." };
+  return change((repo) => changeFiles(repo, (existing) => folderPlan(existing, folder, join(dirName(folder), name))));
+}
+
+export async function removeFolder(folder: string): Promise<State> {
+  if (!isFolderPath(String(folder))) return { error: "Choose a folder." };
+  return change((repo) => changeFiles(repo, (existing) => folderPlan(existing, folder, null)));
 }

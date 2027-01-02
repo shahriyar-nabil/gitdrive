@@ -1,13 +1,14 @@
 import "server-only";
 import { decrypt } from "./crypto";
 import { db } from "./db";
-import { isStoredPath } from "./files";
+import { baseName, type Change, dirName, fromTrash, isFolderPath, isStoredPath, KEEP } from "./files";
 import { datesFromCommits, movedLine } from "./history";
 
 const API = process.env.GITHUB_API_URL ?? "https://api.github.com";
 
 export type Repo = { owner: string; repo: string; token: string };
 export type StoredFile = { path: string; folder: string; name: string; size: number };
+export type TrashedFile = { path: string; original: string; deletedAt: number; size: number };
 
 export function github(token: string, path: string, init: RequestInit = {}) {
   return fetch(API + path, {
@@ -49,21 +50,34 @@ export async function checkRepo({ owner, repo, token }: Repo) {
 }
 
 // Uploads must never land in a repository that has since been made public.
-export async function listFiles(r: Repo): Promise<StoredFile[]> {
+export async function listDrive(r: Repo): Promise<{ files: StoredFile[]; folders: string[]; trash: TrashedFile[] }> {
   const res = await github(r.token, `/repos/${r.owner}/${r.repo}/git/trees/HEAD?recursive=1`);
   if (res.status === 409 || res.status === 404) {
     const problem = await checkRepo(r);
     if (problem) throw new Error(problem);
-    return []; // empty repository
+    return { files: [], folders: [], trash: [] }; // empty repository
   }
   if (!res.ok) throw new Error(`GitHub error ${res.status}`);
   const { tree } = (await res.json()) as { tree: { path: string; type: string; size?: number }[] };
-  return tree
-    .filter((t) => t.type === "blob" && isStoredPath(t.path))
-    .map((t) => {
-      const [folder, name] = t.path.split("/");
-      return { path: t.path, folder, name, size: t.size ?? 0 };
-    });
+  const blobs = tree.filter((t) => t.type === "blob");
+  return {
+    files: blobs.filter((t) => isStoredPath(t.path)).map((t) => ({ path: t.path, folder: dirName(t.path), name: baseName(t.path), size: t.size ?? 0 })),
+    folders: tree.filter((t) => t.type === "tree" && isFolderPath(t.path)).map((t) => t.path).sort(),
+    trash: blobs.flatMap((t) => {
+      const from = fromTrash(t.path);
+      return from ? [{ path: t.path, size: t.size ?? 0, ...from }] : [];
+    }),
+  };
+}
+
+export const listFiles = async (r: Repo) => (await listDrive(r)).files;
+
+export async function createFolder(r: Repo, folder: string) {
+  const problem = await checkRepo(r);
+  if (problem) throw new Error(problem);
+  const res = await github(r.token, contents(r, `${folder}/${KEEP}`), { method: "PUT", body: JSON.stringify({ message: `Create folder ${folder}`, content: "" }) });
+  if (res.status === 422) throw new Error(`${folder} already exists.`);
+  if (!res.ok) throw new Error(`GitHub error ${res.status}`);
 }
 
 export async function uploadFile(r: Repo, folder: string, name: string, data: Buffer) {
@@ -97,7 +111,7 @@ async function api<T>(r: Repo, path: string, method = "GET", body?: unknown): Pr
 }
 
 /** Moves files (`to` set) or deletes them (`to` null) in one commit, without re-uploading anything. */
-export async function changeFiles(r: Repo, changes: { from: string; to: string | null }[]) {
+export async function changeFiles(r: Repo, plan: (existing: string[]) => Change[]) {
   const problem = await checkRepo(r);
   if (problem) throw new Error(problem);
   const { default_branch: branch } = await api<{ default_branch: string }>(r, "");
@@ -106,7 +120,9 @@ export async function changeFiles(r: Repo, changes: { from: string; to: string |
     const head = (await api<{ object: { sha: string } }>(r, `/git/ref/heads/${branch}`)).object.sha;
     const base = (await api<{ tree: { sha: string } }>(r, `/git/commits/${head}`)).tree.sha;
     const { tree } = await api<{ tree: { path: string; sha: string; mode: string }[] }>(r, `/git/trees/${base}?recursive=1`);
-    const existing = new Map(tree.map((t) => [t.path, t]));
+    const existing = new Map(tree.filter((t) => t.mode !== "040000").map((t) => [t.path, t]));
+    const changes = plan([...existing.keys()]).filter(({ from, to }) => from !== to);
+    if (!changes.length) return;
     // Names differing only by case would collide when cloned on Windows or macOS.
     const taken = new Set(tree.map((t) => t.path.toLowerCase()));
     for (const { from } of changes) taken.delete(from.toLowerCase());
@@ -122,7 +138,9 @@ export async function changeFiles(r: Repo, changes: { from: string; to: string |
       entries.push({ path: to, mode: file.mode, type: "blob", sha: file.sha });
     }
 
-    const title = `${changes[0].to ? "Move" : "Delete"} ${changes.length === 1 ? changes[0].from : `${changes.length} files`}`;
+    const { from, to } = changes[0];
+    const verb = to === null ? "Remove" : to.startsWith(".trash/") ? "Delete" : from.startsWith(".trash/") ? "Restore" : "Move";
+    const title = `${verb} ${changes.length === 1 ? from : `${changes.length} files`}`;
     const moved = changes.flatMap(({ from, to }) => (to ? [movedLine(from, to)] : []));
     const next = await api<{ sha: string }>(r, "/git/trees", "POST", { base_tree: base, tree: entries });
     const commit = await api<{ sha: string }>(r, "/git/commits", "POST", { message: [title, "", ...moved].join("\n").trim(), tree: next.sha, parents: [head] });

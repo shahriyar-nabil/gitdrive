@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, Folder, FolderInput, LayoutGrid, List, Presentation, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, File, FileArchive, FileImage, FileSpreadsheet, FileText, Folder, FolderInput, FolderPlus, LayoutGrid, List, Pencil, Presentation, Search, Trash2, Upload, X } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { FOLDERS, formatSize, previewType } from "@/lib/files";
+import { baseName, dirName, formatSize, previewType } from "@/lib/files";
 import type { StoredFile } from "@/lib/github";
 import { matches, ranges } from "@/lib/search";
 import { type Action, FileActionDialog } from "./file-actions";
@@ -16,13 +17,20 @@ const href = (path: string, preview = false) => `/api/file?${preview ? "preview&
 // The size is part of the address, so a replaced file does not show its old cached cover.
 const cover = (f: StoredFile) => `${href(f.path, true)}&v=${f.size}`;
 const ICONS: Record<string, typeof File> = { pdf: FileText, documents: FileText, spreadsheets: FileSpreadsheet, presentations: Presentation, images: FileImage, archives: FileArchive };
+// Covers are only drawn for small files, so the grid does not download very large ones.
+const COVER_LIMIT = 5 * 1024 * 1024;
+// The type folders keep their icons, including folders made inside them.
+const iconFor = (folder: string) => {
+  const top = folder.split("/")[0];
+  return Object.hasOwn(ICONS, top) ? ICONS[top] : undefined;
+};
 const extension = (name: string) => (name.includes(".") ? name.split(".").pop()!.toUpperCase() : "FILE");
 
 type SortKey = "name" | "type" | "size" | "date";
-type Props = { files: StoredFile[]; folder?: string; query: string; recent: boolean; dates: Record<string, string> };
+type Props = { files: StoredFile[]; folders: string[]; folder?: string; query: string; recent: boolean; dates: Record<string, string> };
 
 // Searches and sorts the list already on the page, so results appear as you type.
-export function Drive({ files, folder: initialFolder, query: initialQuery, recent, dates }: Props) {
+export function Drive({ files, folders, folder: initialFolder, query: initialQuery, recent, dates }: Props) {
   const [query, setQuery] = useState(initialQuery);
   const [folder, setFolder] = useState(initialFolder ?? "");
   const [grid, setGrid] = useState(false);
@@ -71,12 +79,13 @@ export function Drive({ files, folder: initialFolder, query: initialQuery, recen
   const value = (f: StoredFile) =>
     sort.key === "size" ? f.size : sort.key === "date" ? (dates[f.path] ?? "") : sort.key === "type" ? extension(f.name) : f.name.toLowerCase();
   const shown = found
-    .filter((f) => !folder || f.folder === folder)
+    // The top level lists everything. Inside a folder, a search also looks in the folders below it.
+    .filter((f) => !folder || f.folder === folder || (words.length > 0 && f.folder.startsWith(`${folder}/`)))
     .sort((a, b) => {
       const [x, y] = [value(a), value(b)];
       return (x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name)) * (sort.down ? -1 : 1);
     });
-  const folders = Object.keys(FOLDERS).filter((name) => files.some((f) => f.folder === name));
+  const inside = recent ? [] : folders.filter((name) => dirName(name) === folder);
   // Only what is on screen can be acted on, so a filter never hides part of a bulk delete.
   const picked = shown.filter((f) => selected.has(f.path));
   const toggle = (path: string) =>
@@ -123,15 +132,33 @@ export function Drive({ files, folder: initialFolder, query: initialQuery, recen
 
       {!recent && (
         <>
-          <p className="mb-2 text-sm text-muted-foreground">Folders</p>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <nav aria-label="Folder path" className="mr-auto flex min-w-0 flex-wrap items-center gap-1 text-sm">
+              <button className="text-muted-foreground hover:text-foreground" onClick={() => setFolder("")}>{folder ? "All files" : "Folders"}</button>
+              {folder.split("/").filter(Boolean).map((part, i, all) => (
+                <span key={i} className="flex min-w-0 items-center gap-1">
+                  <span aria-hidden className="text-muted-foreground">/</span>
+                  <button className="truncate font-medium" aria-current={i === all.length - 1 ? "page" : undefined} onClick={() => setFolder(all.slice(0, i + 1).join("/"))}>{part}</button>
+                </span>
+              ))}
+            </nav>
+            {folder && (
+              <>
+                <Link className={buttonVariants({ variant: "outline", size: "sm" })} href={`/dashboard/upload?folder=${encodeURIComponent(folder)}`}><Upload aria-hidden />Upload here</Link>
+                <Button variant="ghost" size="icon-sm" aria-label="Rename folder" title="Rename folder" onClick={() => setAction({ kind: "renameFolder", files: [], folder })}><Pencil aria-hidden /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label="Delete folder" title="Delete folder" onClick={() => setAction({ kind: "deleteFolder", files: [], folder })}><Trash2 aria-hidden /></Button>
+              </>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setAction({ kind: "newFolder", files: [], folder })}><FolderPlus aria-hidden />New folder</Button>
+          </div>
           <div className="mb-6 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
-            {folders.map((name) => {
-              const Icon = ICONS[name] ?? Folder;
-              const count = found.filter((f) => f.folder === name).length;
+            {inside.map((name) => {
+              const Icon = iconFor(name) ?? Folder;
+              const count = found.filter((f) => f.folder === name || f.folder.startsWith(`${name}/`)).length;
               return (
-                <button key={name} aria-pressed={folder === name} onClick={() => setFolder(folder === name ? "" : name)} className={`rounded-xl border p-3 text-left hover:bg-muted/50 ${folder === name ? "border-brand bg-brand-soft" : ""}`}>
+                <button key={name} onClick={() => setFolder(name)} className="min-w-0 rounded-xl border p-3 text-left hover:bg-muted/50">
                   <Icon aria-hidden className="mb-2 size-5" />
-                  <span className="block text-sm font-medium capitalize">{name === "pdf" ? "PDF" : name}</span>
+                  <span className="block truncate text-sm font-medium" title={baseName(name)}>{baseName(name)}</span>
                   <span className="text-xs text-muted-foreground">{count} {count === 1 ? "file" : "files"}</span>
                 </button>
               );
@@ -152,12 +179,16 @@ export function Drive({ files, folder: initialFolder, query: initialQuery, recen
           <Button variant="ghost" size="icon-sm" aria-label="Clear selection" onClick={() => setSelected(new Set())}><X aria-hidden /></Button>
         </div>
       )}
-      {action && <FileActionDialog action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); setSelected(new Set()); }} />}
+      {action && <FileActionDialog action={action} folders={folders} onClose={() => setAction(null)} onDone={(next) => { setAction(null); setSelected(new Set()); if (next !== undefined) setFolder(next); }} />}
 
       {shown.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-xl border border-dashed py-12 text-center">
-          <p className="text-muted-foreground">No matching files.</p>
-          <Button variant="outline" onClick={() => { setFolder(""); clear(); }}>Show all files</Button>
+          <p className="text-muted-foreground">{words.length ? "No matching files." : folder ? "This folder has no files." : "No files yet."}</p>
+          {words.length || folder ? (
+            <Button variant="outline" onClick={() => { setFolder(""); clear(); }}>Show all files</Button>
+          ) : (
+            <Link className={buttonVariants()} href="/dashboard/upload">Upload your first file ↗</Link>
+          )}
         </div>
       ) : grid ? (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
@@ -168,7 +199,9 @@ export function Drive({ files, folder: initialFolder, query: initialQuery, recen
                 <Card size="sm">
                   <CardContent className="grid min-w-0 grid-cols-1 gap-1">
                     <a {...open(f)} aria-label={`${type ? "Preview" : "Download"} ${f.name}`} className="mb-1 grid h-32 grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden rounded-lg bg-brand-soft">
-                      {type?.startsWith("image/") ? (
+                      {f.size > COVER_LIMIT ? (
+                        <span className="font-mono font-medium text-brand">{extension(f.name)}</span>
+                      ) : type?.startsWith("image/") ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img className="size-full object-cover" src={cover(f)} alt="" loading="lazy" />
                       ) : type ? (
@@ -206,7 +239,7 @@ export function Drive({ files, folder: initialFolder, query: initialQuery, recen
           </thead>
           <tbody>
             {shown.map((f) => {
-              const Icon = ICONS[f.folder] ?? File;
+              const Icon = iconFor(f.folder) ?? File;
               return (
                 <tr key={f.path} className={`border-b hover:bg-muted/50 ${selected.has(f.path) ? "bg-brand-soft" : ""}`}>
                   <td className="align-middle">{checkbox(f)}</td>

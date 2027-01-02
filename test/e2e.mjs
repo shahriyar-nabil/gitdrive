@@ -27,6 +27,18 @@ const github = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const reply = (code, data = {}) => res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify(data));
   if (req.headers.authorization?.includes("bad-token")) return reply(401);
+  // The git data API, which moves and trashes files in one commit. A blob's sha is its content.
+  if (url.endsWith("/git/ref/heads/main")) return reply(200, { object: { sha: "head" } });
+  if (url.endsWith("/git/commits/head")) return reply(200, { tree: { sha: "base" } });
+  if (url.endsWith("/git/trees/base")) return reply(200, { tree: [...files].map(([p, c]) => ({ path: p, sha: c, mode: "100644" })) });
+  if (url.endsWith("/git/trees") && req.method === "POST") {
+    const { tree } = JSON.parse(body);
+    for (const entry of tree) if (entry.sha === null) files.delete(entry.path);
+    for (const entry of tree) if (entry.sha !== null) files.set(entry.path, entry.sha);
+    return reply(201, { sha: "next" });
+  }
+  if (url.endsWith("/git/commits") && req.method === "POST") return reply(201, { sha: "commit" });
+  if (url.endsWith("/git/refs/heads/main")) return reply(200);
   const path = url.split("/contents/")[1];
   if (path && req.method === "PUT") {
     if (busyOnce) return (busyOnce = false), reply(409);
@@ -35,9 +47,12 @@ const github = createServer(async (req, res) => {
     return reply(201);
   }
   if (path) return files.has(path) ? res.writeHead(200).end(files.get(path)) : reply(404);
-  if (url.endsWith("/git/trees/HEAD")) return reply(200, { tree: [...files].map(([p, c]) => ({ path: p, size: c.length, type: "blob" })) });
+  if (url.endsWith("/git/trees/HEAD")) {
+    const folders = new Set([...files.keys()].flatMap((p) => p.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"))));
+    return reply(200, { tree: [...[...folders].map((p) => ({ path: p, type: "tree" })), ...[...files].map(([p, c]) => ({ path: p, size: c.length, type: "blob" }))] });
+  }
   if (url.endsWith("/commits")) return reply(200, []);
-  reply(200, { private: true, permissions: { push: true } });
+  reply(200, { private: true, permissions: { push: true }, default_branch: "main" });
 });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -121,13 +136,37 @@ try {
   assert.match(second.path, /^documents\/notes-\w+\.txt$/);
   assert.equal(files.get("documents/notes.txt"), "first");
   assert.equal((await upload("a:b?.txt", "x")).path, "documents/a_b_.txt");
-  assert.equal((await upload("big.bin", "x".repeat(5 * 1024 * 1024))).status, 413);
+  assert.equal((await upload("big.bin", "x".repeat(51 * 1024 * 1024))).status, 413);
+  assert.equal((await upload("large.bin", "x".repeat(20 * 1024 * 1024))).path, "other/large.bin");
   console.log("ok - uploads keep their name, never overwrite and have a size limit");
 
   await go("/dashboard");
   await sees("notes.txt");
   assert.equal(await run(`fetch("/api/file?path=documents%2Fnotes.txt").then((r) => r.text())`), "first");
   console.log("ok - an uploaded file is listed and downloads");
+
+  const click = (label) =>
+    until(`button "${label}"`, () => run(`(() => { const b = [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === ${JSON.stringify(label)}); b?.click(); return !!b; })()`));
+  const has = (path) => until(path, async () => [...files.keys()].some((p) => p === path || p.endsWith("/" + path)));
+  await click("New folder");
+  await until("the dialog", () => run(`!!document.querySelector("[role=alertdialog] input")`));
+  await run(`document.querySelector("[role=alertdialog] input").focus()`);
+  await send("Input.insertText", { text: "school" });
+  await click("Create");
+  await has("school/.gitkeep");
+  assert.equal(await run(`(async () => { const data = new FormData(); data.set("file", new File(["hw"], "hw.txt")); data.set("folder", "school"); return (await (await fetch("/api/file", { method: "POST", body: data })).json()).path; })()`), "school/hw.txt");
+  await go("/dashboard?folder=school");
+  await sees("hw.txt");
+  await run(`document.querySelector('input[aria-label="Select all"]').click()`);
+  await click("Delete");
+  await click("Move to Trash");
+  await until("the file in the trash", async () => !files.has("school/hw.txt") && [...files.keys()].some((p) => /^\.trash\/\w+\/school\/hw\.txt$/.test(p)));
+  await go("/dashboard/trash");
+  await sees("school/hw.txt");
+  await click("Restore");
+  await has("school/hw.txt");
+  await sees("Trash is empty.");
+  console.log("ok - a folder can be made and filled, and a deleted file comes back from the trash");
 
   await go("/dashboard/profile");
   await submit({ name: "Test Person" });

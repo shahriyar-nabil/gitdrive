@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { folderFor, isStoredPath, newName, previewType, safeName } from "../lib/files.ts";
+import { folderFor, folderPlan, fromTrash, isFolderPath, isStoredPath, newName, previewType, restorePlan, safeName, trashPath } from "../lib/files.ts";
 import { datesFromCommits, movedLine } from "../lib/history.ts";
 import { zip } from "../lib/zip.ts";
 import { matches, ranges } from "../lib/search.ts";
@@ -14,7 +14,7 @@ test("files are sorted into folders", () => {
 });
 
 test("requests cannot reach other repository paths", () => {
-  for (const path of ["README.md", "pdf/../secret", ".github/workflows/x.yml", "pdf/a/b", "pdf/.."])
+  for (const path of ["README.md", "pdf/../secret", ".github/workflows/x.yml", "a/.github/x.yml", "pdf//a", "pdf\\a/b", ".trash/1/pdf/a.pdf", "pdf/.."])
     assert.equal(isStoredPath(path), false, path);
   assert.equal(isStoredPath("pdf/a.pdf"), true);
   assert.equal(safeName("../../etc/passwd").includes("/"), false);
@@ -69,4 +69,24 @@ test("the zip lists every file", () => {
   assert.equal(out.readUInt32LE(0), 0x04034b50);
   assert.equal(out.readUInt16LE(out.length - 12), 2);
   assert.equal(out.readUInt32LE(out.readUInt32LE(out.length - 6)), 0x02014b50);
+});
+
+test("a deleted file remembers where it was and never restores over a newer one", () => {
+  const path = trashPath("school/sem 1/a.pdf", 1000);
+  assert.deepEqual(fromTrash(path), { original: "school/sem 1/a.pdf", deletedAt: 1000 });
+  for (const bad of ["school/a.pdf", ".trash/x/.github/w.yml", ".trash/x/pdf/../a", ".trash/x/README.md"]) assert.equal(fromTrash(bad), null, bad);
+  assert.equal(restorePlan([path], [path])[0].to, "school/sem 1/a.pdf");
+  assert.equal(restorePlan([path], [path, "school/sem 1/A.pdf"])[0].to, "school/sem 1/a-2.pdf");
+});
+
+test("folder changes stay inside the folder", () => {
+  const repo = ["a/.gitkeep", "a/b/x.txt", "a/.env", "ab/y.txt", "c/z.txt"];
+  assert.deepEqual(folderPlan(repo, "a", "d").map((c) => c.to), ["d/.gitkeep", "d/b/x.txt", "d/.env"]);
+  const removed = folderPlan(repo, "a", null);
+  assert.deepEqual(removed.map((c) => c.from), ["a/.gitkeep", "a/b/x.txt"]);
+  assert.equal(removed[0].to, null);
+  assert.equal(fromTrash(removed[1].to!)!.original, "a/b/x.txt");
+  assert.throws(() => folderPlan(repo, "a", "C"), /already exists/);
+  assert.throws(() => folderPlan(repo, "gone", "d"), /no longer there/);
+  assert.equal(isFolderPath("a/.trash"), false);
 });

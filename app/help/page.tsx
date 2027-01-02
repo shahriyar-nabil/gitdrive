@@ -57,11 +57,13 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
     body: (
       <ul className="list-disc space-y-2 pl-5">
         <li><b>Search</b> matches file names, types and folders, not the text inside files. Press <kbd className="font-mono">/</kbd> to start and <kbd className="font-mono">Esc</kbd> to clear.</li>
-        <li>Select a folder card to show only that folder. Use the list or grid button to change the view.</li>
+        <li>Select a folder card to open it. Use the list or grid button to change the view.</li>
+        <li>Use <b>New folder</b> to make your own. <b>Upload here</b> saves into the folder you have open, and the buttons next to it rename or delete it.</li>
         <li><b>Recent</b> shows the newest uploads first. Older files may have no date.</li>
         <li>PDFs, PNG, JPG, GIF, WebP and text files open in the browser. Other types download.</li>
         <li>The <b>⋯</b> button has Preview, Download, Rename, Move and Delete.</li>
         <li>Tick several files to download them as one zip, move them or delete them together.</li>
+        <li>Deleted files wait in <b>Trash</b> on the My uploads page. Restore them, or remove them for good.</li>
       </ul>
     ),
   },
@@ -70,7 +72,7 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
     title: "Privacy and safety",
     body: (
       <ul className="list-disc space-y-2 pl-5">
-        <li><b>Deleting is not erasing.</b> A deleted file stays in the repository&apos;s Git history. Never upload anything that must be destroyable.</li>
+        <li><b>Deleting is not erasing.</b> A deleted file goes to Trash, and stays in the repository&apos;s Git history even after you remove it from there. Never upload anything that must be destroyable.</li>
         <li>Your password is stored only as a scrambled hash. Your token is encrypted.</li>
         <li>Whoever runs this copy of gitdrive holds the encryption key and could use your token. Only use a copy run by someone you trust, and give the token one repository only.</li>
         <li>Keep the repository private. Uploads are refused if it is public.</li>
