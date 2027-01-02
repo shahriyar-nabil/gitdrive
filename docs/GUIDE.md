@@ -23,7 +23,9 @@ Nothing else to install: no Node.js, Git or Docker.
 
 **Updates:** when a new version is published, the app asks you. Select **Update now**, then **Restart now**. You can also use **gitdrive → Check for updates** (press `Alt` to show the menu).
 
-**Your data** is in `%APPDATA%\gitdrive`. Updates and uninstalling keep it. To back it up, close the app and copy that folder.
+**Your data** is in `%APPDATA%\gitdrive`. Updates and uninstalling keep it. To back it up, close the app and copy that folder (**gitdrive → Open data folder** shows it).
+
+**Problems:** **gitdrive → Open log file** (press `Alt`) shows what the app did. Attach it to a bug report after checking it for anything private.
 
 The app is reachable from that computer only.
 

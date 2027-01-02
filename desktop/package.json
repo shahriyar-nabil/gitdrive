@@ -46,7 +46,7 @@
       "provider": "github",
       "owner": "shahriyar-nabil",
       "repo": "gitdrive",
-      "releaseType": "release"
+      "releaseType": "draft"
     },
     "electronLanguages": [
       "en-US"

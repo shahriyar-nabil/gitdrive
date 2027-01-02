@@ -25,11 +25,15 @@ jobs:
       - run: npm version "$env:GITHUB_REF_NAME".TrimStart("v") --no-git-tag-version --allow-same-version
         working-directory: desktop
       # Created first: otherwise the parallel uploads can each create their own release.
-      - run: gh release view $env:GITHUB_REF_NAME *> $null; if ($LASTEXITCODE) { gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes }
+      # A draft until the installer is there, so installed apps never see a release with no files.
+      - run: gh release view $env:GITHUB_REF_NAME *> $null; if ($LASTEXITCODE) { gh release create $env:GITHUB_REF_NAME --draft --title $env:GITHUB_REF_NAME --generate-notes }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run release
         working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: gh release edit $env:GITHUB_REF_NAME --draft=false --latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

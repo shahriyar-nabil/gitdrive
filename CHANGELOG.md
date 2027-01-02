@@ -7,9 +7,13 @@ Notable changes to gitdrive, newest first.
 ### Added
 - Your own folders, including folders inside folders.
 - A Trash page to restore deleted files or remove them for good.
+- Windows app: a loading screen, right-click copy and paste, remembered window size, notices for finished downloads, a log file, and menu items for the data folder, log file and version.
 
 ### Changed
 - Files can be up to 50 MB (was 4 MB). Behind nginx, set `client_max_body_size 55m;`.
+
+### Fixed
+- Windows app: it starts when its usual port is taken, restarts its server if that stops, closes fully with preview windows open, opens the Email link, and answers **Check for updates**.
 
 ## [1.0.1] - 2026-12-30
 

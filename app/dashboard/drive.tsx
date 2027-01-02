@@ -206,7 +206,7 @@ export function Drive({ files, folders, folder: initialFolder, query: initialQue
                         <img className="size-full object-cover" src={cover(f)} alt="" loading="lazy" />
                       ) : type ? (
                         // The browser draws the first page itself. Some mobile browsers leave this blank.
-                        <iframe className="pointer-events-none h-full w-[calc(100%+18px)] justify-self-start border-0 bg-white" src={`${cover(f)}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`} title="" tabIndex={-1} loading="lazy" aria-hidden />
+                        <iframe className="pointer-events-none h-full w-[calc(100%+18px)] justify-self-start border-0 bg-white [color-scheme:light]" src={`${cover(f)}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`} title="" tabIndex={-1} loading="lazy" aria-hidden />
                       ) : (
                         <span className="font-mono font-medium text-brand">{extension(f.name)}</span>
                       )}
