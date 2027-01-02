@@ -1,8 +1,5 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { Notice } from "@/components/notice";
 import { PageTitle } from "@/components/page-title";
-import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { getRepo, listDrive, type TrashedFile } from "@/lib/github";
 import { TrashList } from "./list";
@@ -20,7 +17,6 @@ export default async function Trash() {
   }
   return (
     <>
-      <Link href="/dashboard" className={buttonVariants({ variant: "ghost", size: "sm", className: "mb-4" })}><ArrowLeft aria-hidden />My uploads</Link>
       <PageTitle eyebrow="Deleted files wait here until you remove them" title="Trash" />
       {error ? <Notice error={error} /> : <TrashList files={trash} />}
     </>

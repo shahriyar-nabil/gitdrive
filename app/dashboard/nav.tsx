@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, Clock, FolderOpen, Info, Settings, Upload } from "lucide-react";
+import { CircleHelp, Clock, FolderOpen, Info, Settings, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
@@ -10,6 +10,7 @@ const links = [
   ["/dashboard/upload", "Upload", Upload],
   ["/dashboard", "My uploads", FolderOpen],
   ["/dashboard?view=recent", "Recent", Clock],
+  ["/dashboard/trash", "Trash", Trash2],
   ["/dashboard/settings", "Settings", Settings],
   ["/help", "Help", CircleHelp],
   ["/dashboard/about", "About", Info],

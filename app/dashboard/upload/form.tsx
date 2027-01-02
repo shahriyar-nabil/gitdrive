@@ -28,7 +28,11 @@ export function UploadForm({ folder }: { folder: string }) {
     if (!busy) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.body.dataset.uploading = "1"; // the Windows app waits for this before it restarts to update
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      delete document.body.dataset.uploading;
+    };
   }, [busy]);
 
   function send(id: number, file: File) {

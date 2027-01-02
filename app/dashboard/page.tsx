@@ -1,4 +1,3 @@
-import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Notice } from "@/components/notice";
 import { Avatar } from "@/components/avatar";
@@ -50,7 +49,6 @@ export default async function Uploads({ searchParams }: { searchParams: Promise<
       {!error && !repo && <Empty text="Connect your private GitHub repository to start saving files." href="/dashboard/settings" action="Connect GitHub ↗" />}
       {!error && repo && (
         <>
-          <Link href="/dashboard/trash" className={buttonVariants({ variant: "outline", size: "sm", className: "mb-4" })}><Trash2 aria-hidden />Trash</Link>
           <Drive key={view ?? "all"} files={files} folders={folders} folder={folder} query={String(q)} recent={recent} dates={dates} />
         </>
       )}

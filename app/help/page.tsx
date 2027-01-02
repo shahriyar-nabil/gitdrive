@@ -62,8 +62,9 @@ const sections: { id: string; title: string; body: React.ReactNode }[] = [
         <li><b>Recent</b> shows the newest uploads first. Older files may have no date.</li>
         <li>PDFs, PNG, JPG, GIF, WebP and text files open in the browser. Other types download.</li>
         <li>The <b>⋯</b> button has Preview, Download, Rename, Move and Delete.</li>
+        <li>Drag files onto a folder to move them. Ticked files move together.</li>
         <li>Tick several files to download them as one zip, move them or delete them together.</li>
-        <li>Deleted files wait in <b>Trash</b> on the My uploads page. Restore them, or remove them for good.</li>
+        <li>Deleted files wait on the <b>Trash</b> page. Restore them, or remove them for good.</li>
       </ul>
     ),
   },

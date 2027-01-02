@@ -168,6 +168,22 @@ try {
   await sees("Trash is empty.");
   console.log("ok - a folder can be made and filled, and a deleted file comes back from the trash");
 
+  // Drag the file onto the "pdf" folder card.
+  await go("/dashboard");
+  await sees("hw.txt");
+  await run(`(async () => {
+    const data = new DataTransfer();
+    const row = [...document.querySelectorAll("tr[draggable]")].find((r) => r.textContent.includes("hw.txt"));
+    const card = [...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("documents"));
+    row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));
+    await new Promise((r) => setTimeout(r, 200));
+    card.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: data }));
+    card.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+  })()`);
+  await until("the moved file", async () => files.has("documents/hw.txt") && !files.has("school/hw.txt"));
+  await sees("Moved hw.txt to documents.");
+  console.log("ok - a file dragged onto a folder moves there");
+
   await go("/dashboard/profile");
   await submit({ name: "Test Person" });
   await sees("Saved.");

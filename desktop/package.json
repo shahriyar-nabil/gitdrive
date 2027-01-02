@@ -1,7 +1,7 @@
 {
   "name": "gitdrive-desktop",
   "productName": "gitdrive",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Your documents, stored in your own GitHub.",
   "author": "Shahriyar Nabil",
   "license": "MIT",
@@ -15,9 +15,16 @@
   "build": {
     "appId": "io.github.shahriyar-nabil.gitdrive",
     "files": [
-      "main.js"
+      "main.js",
+      "preload.js",
+      "update.html",
+      "notes.js"
     ],
     "extraResources": [
+      {
+        "from": "../CHANGELOG.md",
+        "to": "CHANGELOG.md"
+      },
       {
         "from": "server",
         "to": "server",

@@ -7,6 +7,7 @@ import { zip } from "../lib/zip.ts";
 import { matches, ranges } from "../lib/search.ts";
 import { INSERT_USER } from "../lib/signup.ts";
 import { isNewer } from "../lib/version.ts";
+import notes from "../desktop/notes.js";
 
 test("files are sorted into folders", () => {
   assert.equal(folderFor("Report.PDF"), "pdf");
@@ -89,4 +90,11 @@ test("folder changes stay inside the folder", () => {
   assert.throws(() => folderPlan(repo, "a", "C"), /already exists/);
   assert.throws(() => folderPlan(repo, "gone", "d"), /no longer there/);
   assert.equal(isFolderPath("a/.trash"), false);
+});
+
+test("the update window shows only that version's notes, as plain text", () => {
+  const log = "# Changelog\r\n## [2.0.0] - x\r\n### Added\r\n- **Big** `thing`.\r\n## [1.0.0]\r\n- Old.";
+  assert.deepEqual(notes.notesFor(log, "2.0.0"), [{ title: "Added", items: ["Big thing."] }]);
+  assert.deepEqual(notes.notesFor(log, "1.0.0"), [{ title: "Changes", items: ["Old."] }]);
+  assert.deepEqual(notes.notesFor(log, "3.0.0"), []);
 });

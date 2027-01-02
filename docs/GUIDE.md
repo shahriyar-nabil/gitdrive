@@ -21,7 +21,7 @@ Nothing else to install: no Node.js, Git or Docker.
 2. Run it. The installer is not code-signed, so Windows may show **Windows protected your PC**. Select **More info**, then **Run anyway**.
 3. Create your account, then [connect GitHub](#connect-github).
 
-**Updates:** when a new version is published, the app asks you. Select **Update now**, then **Restart now**. You can also use **gitdrive → Check for updates** (press `Alt` to show the menu).
+**Updates:** the app checks when it starts and while it is open. When there is a new version, a window shows what is new. Select **Update now**: you see the download progress, then the app installs it and opens again with a short welcome note. Uploads in progress finish first. To check yourself, select **Check for updates** in the left menu.
 
 **Your data** is in `%APPDATA%\gitdrive`. Updates and uninstalling keep it. To back it up, close the app and copy that folder (**gitdrive → Open data folder** shows it).
 
@@ -177,6 +177,14 @@ npm run dev
 ```
 
 Changes appear as you edit. Do not use the development server for real hosting. Before opening a pull request, run `npm run typecheck` and `npm test`.
+
+## Files and folders
+
+- Uploads from the **Upload** page are sorted into folders by file type.
+- **New folder** on **My uploads** makes your own folder, also inside another one. Open a folder and select **Upload here** to save into it.
+- Drag a file onto a folder to move it. Tick several to move them together. The **⋯** menu and the selection bar can move them too.
+- **Delete** moves files to **Trash**. Restore them there, or delete them for good. A copy always stays in the repository's Git history.
+- Each file can be up to 50 MB.
 
 ## Updating
 

@@ -1,9 +1,10 @@
 // The Windows app: runs the gitdrive server on this computer only and shows it in a window.
-const { app, BrowserWindow, Menu, Notification, dialog, nativeTheme, screen, session, shell, utilityProcess } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, screen, session, shell, utilityProcess } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
+const { notesFor } = require("./notes");
 
 // Kept the same between starts where possible, so the theme and layout choices survive restarts.
 const PORT = 38457;
@@ -53,6 +54,8 @@ async function startServer() {
       // Data lives outside the program folder, so updates keep it. The app has its own update check.
       DATA_DIR: dataDir,
       UPDATE_CHECK: "off",
+      // Shows the "Check for updates" button in the page.
+      GITDRIVE_DESKTOP: "1",
       // Node keeps the compiled server between starts, so later starts are quicker.
       NODE_COMPILE_CACHE: path.join(userData, "compile-cache"),
     },
@@ -103,6 +106,11 @@ app.on("web-contents-created", (_, contents) => {
     return { action: "deny" };
   });
   contents.on("will-navigate", (event, url) => {
+    // The page's "Check for updates" link is answered here instead of loading a page.
+    if (isOwn(url) && new URL(url).pathname === "/desktop/update") {
+      event.preventDefault();
+      return checkForUpdates(true);
+    }
     if (isOwn(url)) return;
     event.preventDefault();
     openOutside(url);
@@ -183,66 +191,168 @@ function watchDownloads() {
   });
 }
 
-const ask = (message, yes) =>
-  dialog.showMessageBox(window, { type: "info", message, buttons: [yes, "Later"], defaultId: 0, cancelId: 1 }).then((r) => r.response === 0);
-const tell = (type, message, detail) => dialog.showMessageBox(window, { type, message, detail });
+const tell = (message, detail) => dialog.showMessageBox(window, { type: "info", message, detail });
 
-// "manual" means the person asked from the menu, so every outcome gets an answer.
-let manual = false;
-let offered = false;
+// The update window. "state" is what it shows now.
+let updateWindow;
+let state = { view: "checking" };
+let manual = false; // asked for by the person, so every outcome gets an answer
+let offered = ""; // the version already announced, so it is not announced again every hour
 let downloading = false;
+let downloaded = false;
+let checkedAt = 0;
+const testFeed = process.env.GITDRIVE_FEED_URL; // for testing updates against a local folder
+const versionFile = path.join(userData, "version.txt");
+
+function show(next, open = false) {
+  state = { version: state.version, notes: [], current: app.getVersion(), ...next };
+  if (updateWindow && !updateWindow.isDestroyed()) {
+    updateWindow.webContents.send("update:state", state);
+    if (open) updateWindow.focus();
+    return;
+  }
+  if (!open) return;
+  updateWindow = new BrowserWindow({
+    parent: window,
+    width: 480,
+    height: 520,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0f0f0f" : "#ffffff",
+    webPreferences: { preload: path.join(__dirname, "preload.js") },
+  });
+  updateWindow.removeMenu();
+  updateWindow.loadFile(path.join(__dirname, "update.html"));
+}
+
+const bundledChangelog = () => {
+  try {
+    return fs.readFileSync(app.isPackaged ? path.join(process.resourcesPath, "CHANGELOG.md") : path.join(__dirname, "..", "CHANGELOG.md"), "utf8");
+  } catch {
+    return "";
+  }
+};
+
+// The notes of a version that is not installed yet come from its tag on GitHub.
+async function fetchNotes(version) {
+  const url = testFeed ? `${testFeed}/CHANGELOG.md` : `https://raw.githubusercontent.com/shahriyar-nabil/gitdrive/v${version}/CHANGELOG.md`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    return res.ok ? notesFor(await res.text(), version) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** After an update, says what changed. A first install has nothing to announce. */
+function welcome(hadData) {
+  let seen = "";
+  try {
+    seen = fs.readFileSync(versionFile, "utf8");
+  } catch {}
+  const version = app.getVersion();
+  if (seen === version) return;
+  try {
+    fs.writeFileSync(versionFile, version);
+  } catch {}
+  if (seen || hadData) show({ view: "welcome", notes: notesFor(bundledChangelog(), version) }, true);
+}
+
+const updatesWork = () => app.isPackaged || testFeed;
 
 function checkForUpdates(asked = false) {
   if (asked) {
     manual = true;
-    offered = false;
+    // A download in progress or finished is what there is to show.
+    if (downloading || downloaded) return show(state, true);
+    show({ view: "checking" }, true);
+    if (!updatesWork()) return show({ view: "error", message: "Updates work in the installed app." });
   }
-  if (downloading) return asked && tell("info", "The update is still downloading.");
+  if (downloading || downloaded || !updatesWork()) return;
+  checkedAt = Date.now();
   autoUpdater.checkForUpdates().catch((error) => {
     log("update check:", error.message);
-    if (manual) tell("error", "Could not check for updates.", "Check your internet connection and try again.");
+    if (manual) show({ view: "error", message: "Could not check for updates. Check your internet connection." });
     manual = false;
   });
 }
 
+// Quitting in the middle of an upload would lose files, so wait for the page to finish.
+async function install() {
+  const version = state.version;
+  const busy = () => window.webContents.executeJavaScript("!!document.body.dataset.uploading").catch(() => false);
+  if (await busy()) {
+    show({ view: "waiting", version }, true);
+    while (await busy()) await new Promise((done) => setTimeout(done, 2000));
+  }
+  show({ view: "installing", version }, true);
+  await new Promise((done) => setTimeout(done, 2500)); // long enough to read what happens next
+  if (testFeed) return log("test feed: would install", version);
+  // The installer cannot replace files that the server still holds open.
+  quitting = true;
+  server?.kill();
+  autoUpdater.quitAndInstall();
+}
+
+function download() {
+  if (downloading || downloaded) return;
+  downloading = true;
+  show({ view: "downloading", version: state.version, percent: 0 });
+  autoUpdater.downloadUpdate().catch((error) => {
+    downloading = false;
+    offered = "";
+    window.setProgressBar(-1);
+    log("update download:", error.message);
+    show({ view: "error", message: "The update could not be downloaded. Check your internet connection and try again." }, true);
+  });
+}
+
 function watchForUpdates() {
-  if (process.env.GITDRIVE_FEED_URL) {
-    // For testing updates against a local folder.
+  ipcMain.on("update:action", (event, action) => {
+    if (!updateWindow || event.sender !== updateWindow.webContents) return;
+    if (action === "ready") event.sender.send("update:state", state);
+    if (action === "close") updateWindow.close();
+    if (action === "check") checkForUpdates(true);
+    if (action === "download") download();
+    if (action === "install") install();
+  });
+  if (!updatesWork()) return;
+  if (testFeed) {
     autoUpdater.forceDevUpdateConfig = true;
-    autoUpdater.setFeedURL({ provider: "generic", url: process.env.GITDRIVE_FEED_URL });
-  } else if (!app.isPackaged) return;
+    autoUpdater.setFeedURL({ provider: "generic", url: testFeed });
+    autoUpdater.autoInstallOnAppQuit = false;
+  }
   autoUpdater.autoDownload = false;
   autoUpdater.logger = { info: (m) => log("updater:", m), warn: (m) => log("updater:", m), error: (m) => log("updater error:", m), debug: () => {} };
   autoUpdater.on("update-not-available", () => {
-    if (manual) tell("info", "You have the latest version.", `gitdrive ${app.getVersion()}`);
+    if (manual) show({ view: "latest" });
     manual = false;
   });
   autoUpdater.on("update-available", async ({ version }) => {
+    const asked = manual;
     manual = false;
-    if (offered) return;
-    offered = true;
-    if (!(await ask(`A new version of gitdrive (${version}) is available.`, "Update now"))) return;
-    downloading = true;
-    autoUpdater.downloadUpdate().catch((error) => {
-      downloading = offered = false;
-      window.setProgressBar(-1);
-      log("update download:", error.message);
-      tell("error", "The update could not be downloaded.", "Try again from the gitdrive menu.");
-    });
+    if (!asked && offered === version) return;
+    offered = version;
+    show({ view: "available", version, notes: await fetchNotes(version) }, true);
   });
-  autoUpdater.on("download-progress", ({ percent }) => window.setProgressBar(percent / 100));
-  autoUpdater.on("update-downloaded", async () => {
+  autoUpdater.on("download-progress", ({ percent, transferred, total, bytesPerSecond }) => {
+    window.setProgressBar(percent / 100);
+    show({ view: "downloading", version: state.version, percent, transferred, total, speed: bytesPerSecond });
+  });
+  autoUpdater.on("update-downloaded", ({ version }) => {
     downloading = false;
+    downloaded = true;
     window.setProgressBar(-1);
-    // "Later" installs it when the app is next closed.
-    if (!(await ask("The update is ready. gitdrive will restart to install it.", "Restart now"))) return;
-    // The installer cannot replace files that the server still holds open.
-    quitting = true;
-    server?.kill();
-    autoUpdater.quitAndInstall();
+    // If the window was hidden, ask before restarting. Otherwise carry straight on.
+    if (updateWindow && !updateWindow.isDestroyed()) return install();
+    show({ view: "ready", version }, true);
   });
+  // While the app stays open: every hour, and when it is brought back after a while.
+  setInterval(() => checkForUpdates(), 60 * 60 * 1000);
+  app.on("browser-window-focus", () => Date.now() - checkedAt > 30 * 60 * 1000 && checkForUpdates());
   checkForUpdates();
-  setInterval(() => checkForUpdates(), 6 * 60 * 60 * 1000);
 }
 
 function buildMenu() {
@@ -251,10 +361,11 @@ function buildMenu() {
       {
         label: "gitdrive",
         submenu: [
-          { label: "Check for updates", click: () => (app.isPackaged || process.env.GITDRIVE_FEED_URL ? checkForUpdates(true) : tell("info", "Updates work in the installed app.")) },
+          { label: "Check for updates", click: () => checkForUpdates(true) },
+          { label: "What's new", click: () => show({ view: "welcome", notes: notesFor(bundledChangelog(), app.getVersion()) }, true) },
           { label: "Open data folder (for backup)", click: () => shell.openPath(dataDir) },
           { label: "Open log file", click: () => shell.showItemInFolder(logFile) },
-          { label: "About gitdrive", click: () => tell("info", `gitdrive ${app.getVersion()}`, "Your documents, stored in your own GitHub.") },
+          { label: "About gitdrive", click: () => tell(`gitdrive ${app.getVersion()}`, "Your documents, stored in your own GitHub.") },
           { type: "separator" },
           { role: "quit" },
         ],
@@ -281,6 +392,7 @@ else {
     log("starting gitdrive", app.getVersion());
     // The app needs no camera, location or other permissions. Copying text is allowed.
     session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(permission === "clipboard-sanitized-write"));
+    const hadData = fs.existsSync(path.join(dataDir, "gitdrive.db"));
     buildMenu();
     watchDownloads();
     const loading = openWindow();
@@ -294,5 +406,6 @@ else {
     }
     log("window opened");
     watchForUpdates();
+    welcome(hadData);
   });
 }

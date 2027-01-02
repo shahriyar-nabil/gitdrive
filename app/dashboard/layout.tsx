@@ -1,5 +1,5 @@
 import { SubmitButton } from "@/components/submit-button";
-import { LogOut } from "lucide-react";
+import { LogOut, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { UpdateNotice } from "@/components/update-notice";
 import { GitHubStatus } from "@/components/github-status";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { signOut } from "../actions";
 import { Nav } from "./nav";
@@ -23,6 +23,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {/* One row under the tabs on phones; stacked at the bottom of the sidebar on larger screens. */}
         <div className="flex items-center justify-between gap-2 md:mt-auto md:flex-col md:items-stretch md:gap-4">
           <GitHubStatus userId={user.id} />
+          {/* Only in the Windows app, which answers this link with its update window. */}
+          {process.env.GITDRIVE_DESKTOP && (
+            <a href="/desktop/update" className={buttonVariants({ variant: "ghost", size: "sm", className: "md:justify-start" })} aria-label="Check for updates" title="Check for updates">
+              <RefreshCw aria-hidden /><span className="hidden md:inline">Check for updates</span>
+            </a>
+          )}
           <div className="flex items-center gap-2 md:border-t md:pt-3">
           <Link href="/dashboard/profile" className="flex min-w-0 items-center gap-2 rounded-lg p-1 hover:bg-foreground/5 md:flex-1" aria-label="Your profile" title={user.email}>
             <Avatar name={user.name || user.email} src={user.avatar} className="size-8 text-sm" />

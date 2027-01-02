@@ -2,6 +2,16 @@
 
 Notable changes to gitdrive, newest first.
 
+## [1.2.0] - 2027-01-02
+
+### Added
+- Drag files onto a folder to move them.
+- Trash has its own place in the menu.
+
+### Changed
+- New screenshots and documentation for folders, Trash and updates.
+- Windows app: an update window with live progress, a Check for updates button, checks while the app is open, and a What's new note after updating.
+
 ## [1.1.0] - 2027-01-02
 
 ### Added

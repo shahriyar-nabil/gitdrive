@@ -12,7 +12,7 @@
 
 <br>
 
-<img src="docs/screenshots/files-list.png" alt="The My uploads page in the dark theme, with folders and a list of files">
+<img src="docs/screenshots/files-list.png" alt="The My uploads page in the dark theme, with folders, a list of files and Trash in the menu">
 
 </div>
 
@@ -25,11 +25,12 @@ gitdrive gives a GitHub repository the interface of a file drive. You upload a d
 - **Your own storage:** a private repository you control, with full history.
 - **Batch upload:** drag and drop, with progress and cancel for each file.
 - **File management:** list and grid views, preview, rename and move, one file or many at once, with zip download.
-- **Folders and Trash:** make your own folders, and restore files you deleted.
+- **Folders and Trash:** make your own folders, drag files into them, and restore files you deleted.
 - **Instant search:** by file name, type or folder.
 - **Password reset:** confirmed with a GitHub token, with no email service needed.
 - **Runs anywhere:** Windows app, Docker or Node.js. No service other than GitHub.
-- **Update notices**, light and dark themes, and a mobile layout.
+- **Updates in the Windows app** with live progress and a note of what changed; update notices elsewhere.
+- Light and dark themes, and a mobile layout.
 
 ## Installation
 

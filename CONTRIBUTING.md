@@ -22,7 +22,7 @@ npm run dev
 | `npm run dev` | Development server |
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Unit tests |
-| `npm run test:e2e` | Sign-in and upload tests in Chrome, after a build |
+| `npm run test:e2e` | Sign-in, upload, folder, Trash and drag-and-drop tests in Chrome, after a build |
 | `npm run build` | Production build |
 
 ## Project layout
@@ -58,13 +58,15 @@ npm run dist
 
 The installer is written to `desktop/dist/`.
 
+To try the update window, set `GITDRIVE_FEED_URL` to a local folder served over HTTP with a `latest.yml`, an installer and a `CHANGELOG.md`. Nothing is installed in this mode.
+
 ## Releasing (maintainers)
 
-Update [CHANGELOG.md](CHANGELOG.md), wait for the build check to pass, then:
+Update [CHANGELOG.md](CHANGELOG.md): the app shows the notes under the new version's heading, such as `## [1.2.0] - 2027-01-02`. Wait for the build check to pass, then:
 
 ```sh
 npm version patch
 git push --follow-tags
 ```
 
-The tag builds the Windows installer, publishes a GitHub release and pushes the Docker image to `ghcr.io`. Installed copies notice the new version.
+The tag builds the Windows installer, publishes a GitHub release once the installer has uploaded, and pushes the Docker image to `ghcr.io`. Installed copies notice the new version.

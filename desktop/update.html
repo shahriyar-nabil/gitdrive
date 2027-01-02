@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>gitdrive update</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #171918; --muted: #6b6f6d; --line: #e4e4e4; --accent: #f07843; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f0f0f; --fg: #fafafa; --muted: #a1a1a1; --line: #2a2a2a; } }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 24px; box-sizing: border-box; font: 14px/1.5 "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+  h1 { margin: 0; font-size: 20px; }
+  p { margin: 0; color: var(--muted); }
+  #notes { flex: 1; overflow-y: auto; min-height: 0; }
+  #notes h2 { font-size: 13px; margin: 12px 0 4px; }
+  #notes ul { margin: 0; padding-left: 18px; }
+  #notes li { margin-bottom: 4px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  ol li { color: var(--muted); }
+  ol li::before { content: "○ "; }
+  ol li.now { color: var(--fg); font-weight: 600; }
+  ol li.now::before { content: "● "; color: var(--accent); }
+  ol li.done::before { content: "✓ "; color: var(--accent); }
+  footer { display: flex; justify-content: flex-end; gap: 8px; }
+  button { font: inherit; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+  button.main { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  [hidden] { display: none !important; }
+</style>
+<h1 id="title">gitdrive</h1>
+<p id="message" role="status"></p>
+<ol id="steps" hidden><li>Download</li><li>Check the file</li><li>Install and reopen</li></ol>
+<div class="bar" id="bar" hidden><div id="fill"></div></div>
+<div id="notes"></div>
+<footer id="buttons"></footer>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1) + " MB";
+  const VIEWS = {
+    checking: () => ["Checking for updates", "One moment…"],
+    latest: (s) => ["You're up to date", `gitdrive ${s.current} is the latest version.`, [["Close", "close"]]],
+    available: (s) => [`gitdrive ${s.version} is ready to download`, `You have ${s.current}. Here is what's new:`, [["Later", "close"], ["Update now", "download", true]]],
+    downloading: (s) => [`Updating to ${s.version}`, s.total ? `Downloading: ${Math.floor(s.percent)}% · ${mb(s.transferred)} of ${mb(s.total)} · ${mb(s.speed)}/s` : "Starting the download…", [["Hide", "close"]], 0],
+    waiting: (s) => [`Updating to ${s.version}`, "Waiting for your uploads to finish…", [], 1],
+    installing: (s) => [`Updating to ${s.version}`, "Installing. gitdrive will close and open again by itself.", [], 2],
+    ready: (s) => [`gitdrive ${s.version} is downloaded`, "Install it now, or it installs when you close gitdrive.", [["Later", "close"], ["Install and restart", "install", true]]],
+    error: (s) => ["That didn't work", s.message, [["Close", "close"], ["Try again", "check", true]]],
+    welcome: (s) => [`Welcome to gitdrive ${s.current}`, s.notes.length ? "The update is installed. Here is what's new:" : "The update is installed.", [["Continue", "close", true]]],
+  };
+  window.updater.onState((s) => {
+    const [title, message, buttons = [], step] = VIEWS[s.view](s);
+    $("title").textContent = title;
+    $("message").textContent = message;
+    $("steps").hidden = $("bar").hidden = step === undefined;
+    [...$("steps").children].forEach((li, i) => (li.className = i < step ? "done" : i === step ? "now" : ""));
+    $("fill").style.width = (step > 0 ? 100 : s.percent || 0) + "%";
+    const notes = s.view === "available" || s.view === "welcome" ? s.notes : [];
+    $("notes").replaceChildren(...notes.flatMap((g) => {
+      const list = document.createElement("ul");
+      list.append(...g.items.map((item) => el("li", item)));
+      return [el("h2", g.title), list];
+    }));
+    // Rebuilding the buttons on every progress tick would eat clicks, so only when the view changes.
+    if ($("buttons").dataset.view !== s.view) {
+      $("buttons").dataset.view = s.view;
+      $("buttons").replaceChildren(...buttons.map(([label, action, main]) => {
+        const button = el("button", label);
+        if (main) button.className = "main";
+        button.onclick = () => window.updater.act(action);
+        return button;
+      }));
+    }
+  });
+</script>
